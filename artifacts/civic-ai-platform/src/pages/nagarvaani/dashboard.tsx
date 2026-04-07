@@ -11,8 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie } from "recharts";
-import { Mic, Activity, CheckCircle2, AlertTriangle, Clock, MapPin, Volume2 } from "lucide-react";
+import { Mic, Activity, CheckCircle2, AlertTriangle, MapPin, Volume2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import VoiceRecorder from "@/components/VoiceRecorder";
 
 const LANGUAGES = [
   "Hindi", "Bengali", "Telugu", "Marathi", "Tamil", "Gujarati", "Kannada", "Malayalam", "Odia", "Punjabi", "Assamese", "Bhojpuri"
@@ -255,8 +256,12 @@ function DemoPanel() {
             </div>
             <div className="space-y-2">
               <Label>Raw Input (Speech Transcript)</Label>
+              <VoiceRecorder
+                selectedLanguage={lang || "Hindi"}
+                onTranscript={(t) => setText(prev => prev ? prev + " " + t : t)}
+              />
               <Textarea 
-                placeholder="Enter complaint in chosen language..." 
+                placeholder="Type or use voice recorder above..." 
                 className="min-h-[100px] resize-none font-medium"
                 value={text}
                 onChange={e => setText(e.target.value)}

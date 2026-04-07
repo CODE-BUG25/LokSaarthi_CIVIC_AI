@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { wardsTable, groundwaterReadingsTable, groundwaterPredictionsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, like, sql } from "drizzle-orm";
 import {
   ListWardsQueryParams,
   GetWardParams,
@@ -17,13 +17,24 @@ router.get("/wards", async (req, res) => {
   const params = parsed.success ? parsed.data : {};
   
   const conditions = [];
-  if (params.city) conditions.push(eq(wardsTable.city, params.city));
+  if (params.city) conditions.push(like(wardsTable.city, `%${params.city}%`));
   if (params.riskLevel) conditions.push(eq(wardsTable.riskLevel, params.riskLevel));
   
   const rows = conditions.length > 0
     ? await db.select().from(wardsTable).where(and(...conditions))
     : await db.select().from(wardsTable);
   res.json(rows);
+});
+
+router.get("/cities", async (req, res) => {
+  const search = req.query.q as string | undefined;
+  
+  const rows = await db.selectDistinct({ city: wardsTable.city, state: wardsTable.state })
+    .from(wardsTable)
+    .where(search ? like(wardsTable.city, `%${search}%`) : undefined)
+    .orderBy(wardsTable.city);
+  
+  res.json(rows.map(r => ({ city: r.city, state: r.state })));
 });
 
 router.get("/wards/:id", async (req, res) => {
@@ -82,15 +93,25 @@ router.get("/stats/city-risk", async (_req, res) => {
     cityMap[w.city].wards.push(w);
   }
   
-  const result = Object.entries(cityMap).map(([city, { state, wards: cityWards }]) => ({
-    city,
-    state,
-    totalWards: cityWards.length,
-    criticalWards: cityWards.filter(w => w.riskLevel === "critical").length,
-    highRiskWards: cityWards.filter(w => w.riskLevel === "high").length,
-    avgDepletionRate: cityWards.reduce((s, w) => s + w.depletionRate, 0) / cityWards.length,
-    estimatedYearZero: city === "Ludhiana" ? 2029 : city === "Meerut" ? 2031 : 2033,
-  }));
+  const result = Object.entries(cityMap).map(([city, { state, wards: cityWards }]) => {
+    const avgDepletion = cityWards.reduce((s, w) => s + w.depletionRate, 0) / cityWards.length;
+    const firstWard = cityWards[0];
+    const estimatedYear = firstWard?.estimatedDayZero ?? (() => {
+      const depth = cityWards.reduce((s, w) => s + w.currentDepth, 0) / cityWards.length;
+      const yearsLeft = Math.max(0, (100 - depth) / avgDepletion);
+      const y = Math.round(2025 + yearsLeft);
+      return y >= 2100 ? "2100+" : String(y);
+    })();
+    return {
+      city,
+      state,
+      totalWards: cityWards.length,
+      criticalWards: cityWards.filter(w => w.riskLevel === "critical").length,
+      highRiskWards: cityWards.filter(w => w.riskLevel === "high").length,
+      avgDepletionRate: avgDepletion,
+      estimatedYearZero: estimatedYear,
+    };
+  }).sort((a, b) => b.avgDepletionRate - a.avgDepletionRate);
   
   res.json(result);
 });
@@ -99,15 +120,22 @@ router.get("/stats/insar-timeseries", async (req, res) => {
   const parsed = GetInsarTimeseriesQueryParams.safeParse(req.query);
   const params = parsed.success ? parsed.data : {};
   
-  const cities = params.city ? [params.city] : ["Meerut", "Nashik", "Ludhiana"];
+  const cities = params.city
+    ? [params.city]
+    : ["Ludhiana", "Gurugram", "New Delhi", "Meerut", "Jaipur"];
+  
   const result = [];
+  const cityConfig: Record<string, number> = {
+    Ludhiana: -18, "New Delhi": -23, Gurugram: -22, Meerut: -12, Jaipur: -14,
+    Nashik: -8, Noida: -19, Faridabad: -20, Bikaner: -8, Jodhpur: -10,
+  };
   
   for (const city of cities) {
-    const baseDrop = city === "Ludhiana" ? -18 : city === "Meerut" ? -12 : -8;
+    const baseDrop = cityConfig[city] ?? -10;
     for (let year = 2016; year <= 2024; year++) {
       for (let month = 1; month <= 12; month += 3) {
         const progress = ((year - 2016) * 12 + month) / 108;
-        const subsidence = baseDrop * progress + (Math.random() - 0.5) * 2;
+        const subsidence = baseDrop * progress + (Math.random() - 0.5) * 1.5;
         result.push({
           date: `${year}-${String(month).padStart(2, "0")}-01`,
           subsidenceMm: Math.round(subsidence * 10) / 10,
