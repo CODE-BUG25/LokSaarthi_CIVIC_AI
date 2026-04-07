@@ -3,20 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CivicAI Platform API - NagarVaani + AquaSentinel
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: grievances
+    description: NagarVaani grievance operations
+  - name: groundwater
+    description: AquaSentinel groundwater operations
+  - name: stats
+    description: Dashboard statistics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +29,303 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /grievances:
+    get:
+      operationId: listGrievances
+      tags: [grievances]
+      summary: List all grievances
+      parameters:
+        - name: language
+          in: query
+          schema:
+            type: string
+        - name: department
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: severity
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of grievances
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Grievance"
+    post:
+      operationId: createGrievance
+      tags: [grievances]
+      summary: Submit a new grievance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGrievanceBody"
+      responses:
+        "201":
+          description: Grievance created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grievance"
+
+  /grievances/{id}:
+    get:
+      operationId: getGrievance
+      tags: [grievances]
+      summary: Get grievance by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Grievance found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grievance"
+    patch:
+      operationId: updateGrievanceStatus
+      tags: [grievances]
+      summary: Update grievance status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGrievanceStatusBody"
+      responses:
+        "200":
+          description: Grievance updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grievance"
+
+  /grievances/process:
+    post:
+      operationId: processGrievanceVoice
+      tags: [grievances]
+      summary: Process voice input into formal grievance via NagarVaani pipeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessVoiceBody"
+      responses:
+        "200":
+          description: Processed grievance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessedGrievance"
+
+  /grievances/stats/summary:
+    get:
+      operationId: getGrievanceStats
+      tags: [grievances]
+      summary: Get grievance statistics dashboard
+      responses:
+        "200":
+          description: Stats summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrievanceStats"
+
+  /grievances/stats/language-breakdown:
+    get:
+      operationId: getLanguageBreakdown
+      tags: [grievances]
+      summary: Get grievances breakdown by language
+      responses:
+        "200":
+          description: Language breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LanguageCount"
+
+  /grievances/stats/department-breakdown:
+    get:
+      operationId: getDepartmentBreakdown
+      tags: [grievances]
+      summary: Get grievances breakdown by department
+      responses:
+        "200":
+          description: Department breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepartmentCount"
+
+  /groundwater/wards:
+    get:
+      operationId: listWards
+      tags: [groundwater]
+      summary: List all monitored wards
+      parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: riskLevel
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of wards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ward"
+
+  /groundwater/wards/{id}:
+    get:
+      operationId: getWard
+      tags: [groundwater]
+      summary: Get ward details with groundwater data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ward details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WardDetail"
+
+  /groundwater/readings:
+    get:
+      operationId: listGroundwaterReadings
+      tags: [groundwater]
+      summary: List groundwater level readings
+      parameters:
+        - name: wardId
+          in: query
+          schema:
+            type: integer
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: fromDate
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of readings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GroundwaterReading"
+
+  /groundwater/predictions:
+    get:
+      operationId: listPredictions
+      tags: [groundwater]
+      summary: List ML predictions for groundwater levels
+      parameters:
+        - name: wardId
+          in: query
+          schema:
+            type: integer
+        - name: city
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of predictions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GroundwaterPrediction"
+
+  /groundwater/stats/city-risk:
+    get:
+      operationId: getCityRiskSummary
+      tags: [groundwater]
+      summary: Get risk summary per city
+      responses:
+        "200":
+          description: City risk summary
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CityRisk"
+
+  /groundwater/stats/insar-timeseries:
+    get:
+      operationId: getInsarTimeseries
+      tags: [groundwater]
+      summary: Get InSAR subsidence timeseries data
+      parameters:
+        - name: city
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: InSAR timeseries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InsarDataPoint"
+
+  /stats/platform:
+    get:
+      operationId: getPlatformStats
+      tags: [stats]
+      summary: Overall platform statistics
+      responses:
+        "200":
+          description: Platform stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +336,381 @@ components:
       required:
         - status
 
+    Grievance:
+      type: object
+      properties:
+        id:
+          type: integer
+        citizenName:
+          type: string
+        language:
+          type: string
+        originalText:
+          type: string
+        translatedText:
+          type: string
+        department:
+          type: string
+        issueCategory:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, critical]
+        location:
+          type: string
+        formalComplaint:
+          type: string
+        status:
+          type: string
+          enum: [pending, under_review, resolved, rejected]
+        confidenceScore:
+          type: number
+        hasLocationMention:
+          type: boolean
+        isActionable:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - citizenName
+        - language
+        - originalText
+        - department
+        - issueCategory
+        - severity
+        - status
+        - createdAt
+        - updatedAt
+
+    CreateGrievanceBody:
+      type: object
+      properties:
+        citizenName:
+          type: string
+        language:
+          type: string
+        originalText:
+          type: string
+        location:
+          type: string
+      required:
+        - citizenName
+        - language
+        - originalText
+        - location
+
+    UpdateGrievanceStatusBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, under_review, resolved, rejected]
+      required:
+        - status
+
+    ProcessVoiceBody:
+      type: object
+      properties:
+        citizenName:
+          type: string
+        language:
+          type: string
+        voiceText:
+          type: string
+        location:
+          type: string
+      required:
+        - citizenName
+        - language
+        - voiceText
+        - location
+
+    ProcessedGrievance:
+      type: object
+      properties:
+        transcription:
+          type: string
+        translatedText:
+          type: string
+        department:
+          type: string
+        issueCategory:
+          type: string
+        severity:
+          type: string
+        formalComplaint:
+          type: string
+        confidenceScore:
+          type: number
+        entities:
+          type: array
+          items:
+            type: string
+        grievanceId:
+          type: integer
+      required:
+        - transcription
+        - translatedText
+        - department
+        - issueCategory
+        - severity
+        - formalComplaint
+        - confidenceScore
+        - entities
+        - grievanceId
+
+    GrievanceStats:
+      type: object
+      properties:
+        total:
+          type: integer
+        pending:
+          type: integer
+        underReview:
+          type: integer
+        resolved:
+          type: integer
+        critical:
+          type: integer
+        languagesServed:
+          type: integer
+        avgResolutionDays:
+          type: number
+        taskCompletionRate:
+          type: number
+      required:
+        - total
+        - pending
+        - underReview
+        - resolved
+        - critical
+        - languagesServed
+        - avgResolutionDays
+        - taskCompletionRate
+
+    LanguageCount:
+      type: object
+      properties:
+        language:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: number
+      required:
+        - language
+        - count
+        - percentage
+
+    DepartmentCount:
+      type: object
+      properties:
+        department:
+          type: string
+        count:
+          type: integer
+        resolved:
+          type: integer
+      required:
+        - department
+        - count
+        - resolved
+
+    Ward:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        currentDepth:
+          type: number
+        depletionRate:
+          type: number
+        riskLevel:
+          type: string
+          enum: [low, moderate, high, critical]
+        aquiferType:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+      required:
+        - id
+        - name
+        - city
+        - state
+        - currentDepth
+        - depletionRate
+        - riskLevel
+        - aquiferType
+
+    WardDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        currentDepth:
+          type: number
+        depletionRate:
+          type: number
+        riskLevel:
+          type: string
+        aquiferType:
+          type: string
+        predictedDepthIn6Months:
+          type: number
+        predictedDepthIn12Months:
+          type: number
+        subsidenceRateMmPerYear:
+          type: number
+        rainfallMmPerYear:
+          type: number
+        imperviousFraction:
+          type: number
+        recommendedAction:
+          type: string
+        estimatedDayZero:
+          type: string
+      required:
+        - id
+        - name
+        - city
+        - state
+        - currentDepth
+        - depletionRate
+        - riskLevel
+        - aquiferType
+        - predictedDepthIn6Months
+        - predictedDepthIn12Months
+        - subsidenceRateMmPerYear
+        - rainfallMmPerYear
+        - imperviousFraction
+        - recommendedAction
+
+    GroundwaterReading:
+      type: object
+      properties:
+        id:
+          type: integer
+        wardId:
+          type: integer
+        date:
+          type: string
+        depthMeters:
+          type: number
+        rainfallMm:
+          type: number
+        subsidenceMm:
+          type: number
+      required:
+        - id
+        - wardId
+        - date
+        - depthMeters
+
+    GroundwaterPrediction:
+      type: object
+      properties:
+        id:
+          type: integer
+        wardId:
+          type: integer
+        predictionDate:
+          type: string
+        predictedDepth:
+          type: number
+        confidenceHigh:
+          type: number
+        confidenceLow:
+          type: number
+        modelVersion:
+          type: string
+      required:
+        - id
+        - wardId
+        - predictionDate
+        - predictedDepth
+        - confidenceHigh
+        - confidenceLow
+        - modelVersion
+
+    CityRisk:
+      type: object
+      properties:
+        city:
+          type: string
+        state:
+          type: string
+        totalWards:
+          type: integer
+        criticalWards:
+          type: integer
+        highRiskWards:
+          type: integer
+        avgDepletionRate:
+          type: number
+        estimatedYearZero:
+          type: integer
+      required:
+        - city
+        - state
+        - totalWards
+        - criticalWards
+        - highRiskWards
+        - avgDepletionRate
+        - estimatedYearZero
+
+    InsarDataPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        subsidenceMm:
+          type: number
+        city:
+          type: string
+      required:
+        - date
+        - subsidenceMm
+        - city
+
+    PlatformStats:
+      type: object
+      properties:
+        grievancesTotal:
+          type: integer
+        grievancesResolved:
+          type: integer
+        languagesSupported:
+          type: integer
+        wardsMonitored:
+          type: integer
+        citiesMonitored:
+          type: integer
+        criticalAlerts:
+          type: integer
+        avgPredictionAccuracy:
+          type: number
+      required:
+        - grievancesTotal
+        - grievancesResolved
+        - languagesSupported
+        - wardsMonitored
+        - citiesMonitored
+        - criticalAlerts
+        - avgPredictionAccuracy
